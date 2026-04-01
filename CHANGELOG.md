@@ -1,12 +1,24 @@
 # Changelog
 
-All notable changes to this template are documented in this file.
+All notable changes to workout-tracker-mini are documented in this file.
 
-The format is inspired by Keep a Changelog and uses semantic-style version sections for template milestones.
+The format is inspired by Keep a Changelog and uses semantic-style version sections.
 
 ## [Unreleased]
 
 ### Added
+
+- Added workout-tracker-mini application domain with JWT auth, workout CRUD, and exercise catalog CRUD.
+- Added guest one-click auth flow and seeded user credential auth (`user@example.com`).
+- Added accessibility preferences (`uiHighContrast`, `uiTextSize`) with `PATCH /api/me/preferences`.
+- Added database tables for `users`, `exercise_types`, and `workouts` in SQL and Drizzle schema.
+- Added seed logic for demo user and default exercise catalog.
+- Added new core docs for novice onboarding:
+  - `docs/api-overview.md`
+  - `docs/deployment.md`
+  - `docs/troubleshooting.md`
+- Added a “First 30 Minutes” setup checklist to `README.md`.
+- Added a beginner glossary in `docs/api-overview.md`.
 
 - Established backend layering with concrete examples:
   - `server/app.ts` for app composition
@@ -21,9 +33,9 @@ The format is inspired by Keep a Changelog and uses semantic-style version secti
   - `docs/architecture.md`
   - `docs/project-structure.md`
   - `docs/development-workflow.md`
-  - `docs/templates/feature-doc-template.md`
+  - `docs/templates/feature-doc-guide.md`
 - Added CI workflow `/.github/workflows/ci.yml` for pull requests and manual runs.
-- Added PR template `/.github/pull_request_template.md` with testing + documentation checklists.
+- Added PR checklist `/.github/pull_request_template.md` with testing + documentation checks.
 - Added docs-policy CI gate requiring docs updates when application/config files change.
 - Added pnpm workspace file: `pnpm-workspace.yaml`.
 - Added pnpm lockfile: `pnpm-lock.yaml`.
@@ -38,11 +50,17 @@ The format is inspired by Keep a Changelog and uses semantic-style version secti
 - Added server environment validation module (`server/config/env.ts`) using `zod`.
 - Added structured logging via `pino` and request logging via `pino-http`.
 - Added Drizzle ORM + Drizzle Kit integration with schema/migration scaffolding.
-- Added example Drizzle-backed CRUD endpoints for todos (`/api/todos`).
-- Added idempotent database seed flow (`pnpm run db:seed`) and starter todo data.
+- Added example Drizzle-backed CRUD endpoints for the original baseline.
+- Added idempotent database seed flow (`pnpm run db:seed`) in the initial baseline.
 
 ### Changed
 
+- Rewrote core docs to match workout-tracker-mini flows instead of old baseline flows:
+  - `docs/architecture.md`
+  - `docs/app-startup-walkthrough.md`
+  - `docs/project-structure.md`
+  - `docs/development-workflow.md`
+  - `docs/README.md`
 - Upgraded development environment:
   - Devcontainer uses Node 22 via feature (`ghcr.io/devcontainers/features/node:1`).
   - Devcontainer uses persistent bind mount to `/workspace` from local folder.
@@ -84,11 +102,11 @@ The format is inspired by Keep a Changelog and uses semantic-style version secti
   - `client/package-lock.json`
   - `server/package-lock.json`
 
-## [2.0.0] - Template Baseline
+## [2.0.0] - Initial Baseline
 
 ### Added
 
-- Initial full-stack TypeScript template structure with:
+- Initial full-stack TypeScript project structure with:
   - React client (`client`)
   - Express server (`server`)
   - PostgreSQL scripts (`database`)

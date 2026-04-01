@@ -1,22 +1,38 @@
 # Documentation Index
 
-This folder contains maintainable project documentation for application structure, runtime behavior, and team workflow.
+This folder explains how `workout-tracker-mini` works, how to run it, and how to safely change it.
 
 ## Documents
 
 - `architecture.md`
-  - High-level architecture
-  - Request lifecycle
-  - Data flow and runtime boundaries
+  - system overview and runtime boundaries
+  - core request/data flows
+- `api-overview.md`
+  - route-by-route API guide with auth requirements
+  - request/response examples and common errors
+  - beginner glossary
 - `project-structure.md`
-  - Directory ownership and responsibilities
-  - Where to add new code as the app grows
+  - folder ownership and responsibilities
+  - where new features should be added
 - `development-workflow.md`
-  - Local setup and daily development loop
-  - CI and deployment lifecycle
+  - daily local dev loop
+  - CI expectations and pre-merge checks
+- `deployment.md`
+  - Vercel + Render + Neon setup for this repo
+  - required env vars and smoke verification
 - `app-startup-walkthrough.md`
-  - Step-by-step startup timeline from `pnpm run dev` to first render/API calls
-  - Server bootstrap order, route handling path, and error flow
+  - timeline from `pnpm run dev` to first workout request
+  - client -> API -> DB request path
+- `troubleshooting.md`
+  - symptom-first fixes for common setup/runtime issues
+
+## Suggested Reading Order (Novice)
+
+1. `../README.md` (First 30 Minutes checklist)
+2. `app-startup-walkthrough.md`
+3. `api-overview.md`
+4. `architecture.md`
+5. `troubleshooting.md`
 
 ## Documentation Maintenance Rules
 
@@ -90,8 +106,6 @@ Use comments to improve maintainability for both humans and AI tools, not to res
 
 ## Frontend State and Forms Guidance
 
-- Use `react-hook-form` + `zod` for form validation and submit handling.
-- Keep feature form schemas close to feature code (for example, `client/src/features/todos/`).
-- Use local `useState` for component-owned state that is not shared.
-- Use Context + reducer for lean global UI state used across multiple components.
-- Keep API-backed data request-driven in feature components/services unless a dedicated server-state library is introduced.
+- Keep API-backed UI state request-driven in feature components/services.
+- Use local `useState` when state is owned by one component/screen.
+- Add validation with Zod on the backend first, then optional client validation.

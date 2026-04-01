@@ -2,45 +2,48 @@
 
 ## Overview
 
-This template is a two-tier web application:
+`workout-tracker-mini` is a two-tier web app:
 
 - Frontend: React + Vite + Tailwind CSS in `client`
 - Backend: Express + PostgreSQL in `server`
 
-At runtime, the browser loads static assets from the server and calls API routes under `/api/*`.
+At runtime, the browser loads the React app and sends JSON requests to `/api/*`.
 
 ## Runtime Components
 
 - **Browser Client**
-  - Executes React UI.
-  - Uses React Router for route-level pages (`/`, `/about`).
-  - Uses `react-hook-form` + `zod` for client-side form handling/validation.
-  - Uses Context + reducer (`AppStateProvider`) for lean global UI state.
-  - Calls backend endpoints (for example `/api/hello`).
+  - Renders login, exercise, workout, and accessibility controls.
+  - Stores JWT in localStorage for demo simplicity.
+  - Sends API requests with `Authorization: Bearer <token>`.
 - **Express Server**
-  - Serves API routes.
-  - Organizes handlers by `routes/`, `controllers/`, and `services/`.
-  - Applies baseline security middleware (`helmet`, controlled `cors`, API rate limiting).
-  - Serves built frontend assets from `client/dist`.
-  - Falls back to `index.html` for non-API routes to support SPA routing.
+  - Handles API routing with layered architecture:
+    - routes -> controllers -> services -> db
+  - Validates request payloads with Zod.
+  - Enforces auth via JWT middleware on protected routes.
+  - Enforces data ownership in service queries (`...where userId = req.user.userId`).
 - **PostgreSQL**
-  - Stores relational data.
-  - Accessed through Drizzle ORM on top of the `pg` pool.
+  - Stores users, workouts, and exercises.
+  - Accessed through Drizzle ORM.
 
-## Request Flow
+## Core Data Flow
 
-1. Browser requests page.
-2. Express serves static bundle from `client/dist`.
-3. React app initializes and fetches API data from `/api/*`.
-4. Express route handlers validate input, execute business logic, and optionally query PostgreSQL.
-5. Server returns JSON response.
-6. React updates UI state.
+```mermaid
+flowchart LR
+  BrowserClient -->|JWT Bearer| ApiRoutes
+  ApiRoutes --> Controllers
+  Controllers --> Services
+  Services --> DrizzleDb
+  DrizzleDb --> Postgres
+```
 
-Example server paths in this template:
+## Request Path Examples
 
-- `GET /api/health` -> `routes/api.ts` -> `controllers/health-controller.ts` -> `services/health-service.ts` -> `db/drizzle.ts`
-- `GET /api/ready` -> `routes/api.ts` -> `controllers/health-controller.ts` -> `services/health-service.ts` -> `db/drizzle.ts`
-- `GET /api/todos` -> `routes/api.ts` -> `controllers/todo-controller.ts` -> `services/todo-service.ts` -> `db/drizzle.ts` -> `db/schema.ts`
+- **Guest login**
+  - `POST /api/auth/guest` -> `auth-controller` -> `auth-service` -> insert guest user -> sign JWT -> return token
+- **List workouts**
+  - `GET /api/workouts` -> `authMiddleware` -> `workout-controller` -> `workout-service.listWorkouts(userId)` -> DB query with owner filter
+- **Create custom exercise**
+  - `POST /api/exercises` -> `authMiddleware` -> `exercise-controller` -> `exercise-service.createCustomExercise(userId, ...)`
 
 ## Error Handling
 
@@ -51,28 +54,26 @@ Example server paths in this template:
 - Delete endpoints may intentionally return `204 No Content` for successful deletions.
 - Envelope and error code contracts are shared across client/server via `shared/api-contracts.ts`.
 
-## Reliability Endpoints
+## Security and Ownership Model
 
-- `/api/health` is a liveness-style endpoint and returns `200` when the app is running.
-- `/api/ready` is a stricter readiness endpoint and returns `503` when database dependencies are not ready.
+- Public routes are limited to auth entry points (`/api/auth/guest`, `/api/auth/sign-in`) and health checks.
+- Protected routes require a valid JWT.
+- User-owned data must always be queried/mutated with caller `userId`.
+- Seed exercises (`userId = null`) are readable by all authenticated users.
+- Custom exercises are only editable/deletable by their owner.
 
-## Frontend State Model
+## Main Tables (Mini Domain)
 
-- **Local component state (`useState`)**
-  - For short-lived view state owned by one component.
-- **Context + reducer (global UI state)**
-  - For app-level UI state shared by multiple components (for example, todo list filters).
-- **Server state**
-  - Data loaded from `/api/*` remains request-driven through feature API modules and hooks (for example, `todo-api.ts` + `useTodos`).
+- `users`: identity + display/accessibility preferences
+- `exercise_types`: seeded global rows and user custom rows
+- `workouts`: user-owned workouts referencing optional exercise
 
 ## Environment and Configuration
 
-- Devcontainer sets Node 22 and mounts project files to `/workspace`.
-- `.nvmrc` and `package.json` engines pin local runtime expectations.
-- Server env values are managed in `server/.env`.
-- `DATABASE_URL` controls DB connectivity.
-- `TOKEN_SECRET` is required for auth middleware.
-- Environment variables are validated at startup in `server/config/env.ts`.
+- `DATABASE_URL`: database connection string
+- `TOKEN_SECRET`: JWT signing secret
+- `CORS_ORIGIN`: allowed frontend origin(s)
+- All are validated in `server/config/env.ts`
 
 ## Logging
 
@@ -83,4 +84,4 @@ Example server paths in this template:
 
 - `pnpm run build` builds the frontend bundle.
 - `pnpm run start` runs the server in production mode.
-- Deploy workflow pushes app code and runs startup on EC2.
+- Deployment target model: Vercel (client) + Render (API) + Neon (DB).

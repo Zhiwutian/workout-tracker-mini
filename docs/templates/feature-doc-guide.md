@@ -1,6 +1,6 @@
-# Feature Documentation Template
+# Feature Documentation Guide
 
-Use this template for major features or behavior changes. Save new docs next to this file (for example `docs/features/authentication.md`).
+Use this guide for major features or behavior changes. Save new docs next to this file (for example `docs/features/authentication.md`).
 
 ## Feature Name
 

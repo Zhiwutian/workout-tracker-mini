@@ -1,165 +1,113 @@
 # App Startup Walkthrough
 
-This guide explains what happens from `pnpm run dev` to the first successful render in the browser.
+This guide explains what happens from `pnpm run dev` to the first successful workout request.
 
 ## Preconditions
 
 - Dependencies installed (`pnpm install`)
-- Environment file present (`server/.env`)
+- `server/.env` configured (`DATABASE_URL`, `TOKEN_SECRET`, `CORS_ORIGIN`)
 - PostgreSQL running
-- Database initialized (for example `pnpm run db:import` or `pnpm run db:migrate && pnpm run db:seed`)
+- Database initialized (`pnpm run db:import` and `pnpm run db:seed`)
 
-## 1) Start Dev Processes
-
-Run:
+## 1) Start Development Processes
 
 ```sh
 pnpm run dev
 ```
 
-This starts two watchers in parallel:
+This starts:
 
-- `dev:client` -> `pnpm -C client dev` (Vite dev server, usually `http://localhost:5173`)
-- `dev:server` -> `pnpm -C server dev` (`tsx watch server.ts`, usually `http://localhost:8080`)
+- `pnpm -C client dev` (Vite, usually `http://localhost:5173`)
+- `pnpm -C server dev` (Express API, usually `http://localhost:8080`)
 
-## 2) Server Bootstrap (Node/Express)
+## 2) Server Bootstrap
 
-File flow:
+Boot path:
 
-1. `server/server.ts` imports:
-   - `env` from `server/config/env.ts` (runtime env validation)
-   - `createApp()` from `server/app.ts`
-2. `createApp()` composes middleware in order:
+1. `server/server.ts` loads environment values from `server/config/env.ts`.
+2. `server/app.ts` builds middleware stack:
    - `helmet`
-   - `cors` (origin allowlist from `CORS_ORIGIN`)
-   - static file serving (`client/dist`, `server/public`)
-   - request logging (`httpLogger`, request IDs)
-   - JSON body parser
-   - API read/write rate limiters
-   - `/api` routes
-   - SPA fallback route (`index.html`)
+   - `cors`
+   - static file serving
+   - request logging
+   - JSON body parsing
+   - rate limiting
+   - `/api` routing
+   - fallback route
    - centralized `errorMiddleware`
-3. `app.listen(env.PORT)` starts the HTTP listener.
+3. API starts listening on `PORT`.
 
-## 3) Client Bootstrap (React/Vite)
+## 3) Client Bootstrap
 
-File flow:
+1. Browser opens `http://localhost:5173`.
+2. `client/src/main.tsx` mounts `<App />`.
+3. `client/src/App.tsx` checks local token and decides:
+   - show login screen (no token), or
+   - hydrate authenticated state (`/api/me`, `/api/exercises`, `/api/workouts`).
 
-1. Browser opens `http://localhost:5173`
-2. `client/src/main.tsx` initializes React root and wraps app with:
-   - `ErrorBoundary`
-   - `ToastProvider`
-   - `BrowserRouter`
-   - `AppStateProvider` (Context + reducer)
-3. `client/src/App.tsx` renders app shell + route config.
-4. Route-level pages are lazy-loaded (`TodosPage`, `AboutPage`) with `Suspense`.
+## 4) First Authenticated Flow
 
-## 4) Initial Route Render (`/`)
+Typical first run:
 
-For the default route:
+1. User clicks `Continue as guest`.
+2. Client calls `POST /api/auth/guest`.
+3. Server creates guest user, signs JWT, returns token + user payload.
+4. Client stores token and loads:
+   - `GET /api/me`
+   - `GET /api/exercises`
+   - `GET /api/workouts`
+5. UI renders profile + accessibility controls + workout/exercise sections.
 
-1. `TodosPage` mounts.
-2. `useTodos()` runs its initial `useEffect`.
-3. `useTodos()` requests:
-   - `GET /api/hello`
-   - `GET /api/todos`
-4. Responses are parsed through `client/src/features/todos/todo-api.ts`.
-5. Page updates:
-   - header status message
-   - todo list
-   - counts/badges
-
-## Startup Sequence Diagram
+## Startup Sequence
 
 ```mermaid
 sequenceDiagram
     participant Dev as Developer
-    participant Vite as Vite Dev Server (:5173)
+    participant Vite as ViteDevServer
     participant Browser as Browser
-    participant React as React App (providers + routes)
-    participant API as Express API (:8080)
-    participant Drizzle as Drizzle Service
-    participant DB as PostgreSQL
+    participant AppClient as AppClient
+    participant ApiServer as ApiServer
+    participant DbService as DbService
+    participant Postgres as Postgres
 
     Dev->>Vite: pnpm run dev
     Vite-->>Browser: Serve app bundle
-    Browser->>React: Mount main.tsx providers
-    React->>React: Resolve "/" route -> TodosPage
-    React->>API: GET /api/hello
-    API-->>React: { data: { message }, meta }
-    React->>API: GET /api/todos
-    API->>Drizzle: readTodos()
-    Drizzle->>DB: SELECT todos...
-    DB-->>Drizzle: rows
-    Drizzle-->>API: todo records
-    API-->>React: { data: todos[], meta }
-    React-->>Browser: Render server message + todo list
+    Browser->>AppClient: Mount App
+    AppClient->>ApiServer: POST /api/auth/guest
+    ApiServer->>DbService: createGuestSession()
+    DbService->>Postgres: INSERT users
+    Postgres-->>DbService: created user row
+    DbService-->>ApiServer: JWT + user payload
+    ApiServer-->>AppClient: { data: { token, user } }
+    AppClient->>ApiServer: GET /api/workouts (Bearer token)
+    ApiServer->>DbService: listWorkouts(userId)
+    DbService->>Postgres: SELECT workouts WHERE userId = ...
+    Postgres-->>DbService: workout rows
+    DbService-->>ApiServer: workout records
+    ApiServer-->>AppClient: { data: workouts[] }
 ```
 
-## Error Path Diagram
+## 5) Backend Request Path Example (`GET /api/workouts`)
 
-```mermaid
-sequenceDiagram
-    participant React as TodosPage / useTodos
-    participant API as Express API
-    participant Middleware as errorMiddleware
-    participant Toast as ToastProvider
-    participant Boundary as ErrorBoundary
+1. Express receives `GET /api/workouts`.
+2. Router applies `authMiddleware` then `getWorkouts`.
+3. Controller reads caller user with `requireUserId(req)`.
+4. Service queries workouts filtered by `userId`.
+5. Response uses standard envelope (`data` + `meta.requestId`).
 
-    React->>API: Request (for example GET /api/todos)
-    API->>Middleware: Throw/forward error
-    Middleware-->>React: { error: { code, message }, meta }
-    React->>React: todo-api maps envelope -> Error
-    React->>Toast: showToast("Request failed")
-    Note over React,Toast: User sees non-blocking failure feedback
+## 6) Ownership Rule
 
-    alt Render-time component crash
-      React->>Boundary: Uncaught render/runtime error
-      Boundary-->>React: Fallback UI ("Something went wrong")
-    end
-```
+Protected mutations never trust caller-provided user IDs.  
+Ownership is enforced in service queries using the authenticated `req.user.userId`.
 
-## 5) Backend Request Path (example: `GET /api/todos`)
+## 7) Debug Checklist
 
-Request path:
-
-1. Express receives request under `/api/todos`
-2. Router (`server/routes/api.ts`) selects handler
-3. Controller (`server/controllers/todo-controller.ts`) invokes service
-4. Service (`server/services/todo-service.ts`) uses Drizzle client
-5. Drizzle queries PostgreSQL
-6. Controller returns standardized API envelope:
-   - success: `{ data, meta: { requestId } }`
-   - error: `{ error: { code, message, details? }, meta: { requestId } }`
-
-## 6) What Happens on Errors
-
-- Server:
-  - All uncaught errors go through `errorMiddleware`
-  - Errors become normalized API envelopes with status codes
-- Client:
-  - API layer throws readable errors
-  - `TodosPage` shows toast notifications for failures
-  - `ErrorBoundary` catches render-time crashes and shows fallback UI
-
-## 7) Health vs Readiness
-
-- `GET /api/health`
-  - Liveness-style endpoint
-  - Returns `200` when app is running
-- `GET /api/ready`
-  - Readiness-style endpoint
-  - Returns `503` when DB is unavailable/not configured
-
-## 8) Quick Debug Checklist
-
-If app does not load data:
+If startup or requests fail:
 
 1. Confirm `pnpm run dev` is running.
-2. Check server log for startup line (`Listening on port ...`).
-3. Hit endpoints manually:
-   - `http://localhost:8080/api/hello`
+2. Check API endpoints:
    - `http://localhost:8080/api/health`
    - `http://localhost:8080/api/ready`
-4. Verify `DATABASE_URL` and DB state.
-5. Use `pnpm run dev:fresh` if stale local processes are suspected.
+3. Confirm auth route works (`POST /api/auth/guest`).
+4. Confirm `DATABASE_URL` points to an initialized DB.
+5. Run `pnpm run dev:fresh` if stale ports/processes are suspected.

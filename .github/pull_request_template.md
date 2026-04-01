@@ -18,7 +18,7 @@
 - [ ] If architecture changed, I updated `docs/architecture.md`
 - [ ] If project structure changed, I updated `docs/project-structure.md`
 - [ ] If workflow/scripts changed, I updated `docs/development-workflow.md`
-- [ ] For major features, I added/updated a feature note from `docs/templates/feature-doc-template.md`
+- [ ] For major features, I added/updated a feature note from `docs/templates/feature-doc-guide.md`
 
 ## Deployment Notes
 
