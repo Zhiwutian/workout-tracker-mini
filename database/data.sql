@@ -1,5 +1,9 @@
-insert into "todos" ("task", "isCompleted")
+insert into "exercise_types" ("name", "muscleGroup", "category")
 values
-  ('Review template docs', false),
-  ('Create your first feature', false),
-  ('Ship your MVP', false);
+  ('Back Squat', 'legs', 'resistance'),
+  ('Bench Press', 'chest', 'resistance'),
+  ('Deadlift', 'posterior chain', 'resistance'),
+  ('Overhead Press', 'shoulders', 'resistance'),
+  ('Pull-Up', 'back', 'resistance'),
+  ('Plank', 'core', 'flexibility'),
+  ('Bike Ride', 'cardio', 'cardio');

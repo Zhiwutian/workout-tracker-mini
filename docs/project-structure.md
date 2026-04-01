@@ -1,87 +1,85 @@
 # Project Structure
 
+This map helps new contributors find the right place for each change.
+
 ## Root
 
 - `package.json`
-  - Orchestrates cross-project scripts (`dev`, `lint`, `tsc`, `build`).
+  - workspace scripts (`dev`, `lint`, `tsc`, `test`, `build`)
 - `pnpm-workspace.yaml`
-  - Declares workspace packages (`client`, `server`).
-- `pnpm-lock.yaml`
-  - Locks all workspace dependency versions for reproducible installs.
-- `.devcontainer/`
-  - Defines reproducible development container setup.
-- `.github/workflows/`
-  - CI and deployment automation.
-- `shared/`
-  - Shared frontend/backend TypeScript contracts (for example, API envelope and error code types).
+  - links `client` and `server` packages
 - `database/`
-  - SQL schema, seed data, and import script.
+  - SQL schema, seed data, and generated migrations
 - `docs/`
-  - Project documentation and architecture notes.
+  - onboarding and architecture docs
+- `shared/`
+  - client/server shared API envelope types
 
 ## Frontend (`client`)
 
-- `src/`
-  - React application source.
-  - `App.tsx` provides app shell layout and route definitions.
-  - `pages/` contains route-level screens (for example, `TodosPage`, `AboutPage`).
-  - `components/app/` contains app-level cross-cutting UI components/providers (error boundary, toasts, nav link button wrapper).
-  - `components/ui/` contains reusable Tailwind-based UI primitives (`Button`, `Input`, `Card`, `Badge`, `EmptyState`, `SectionHeader`) and a barrel export at `components/ui/index.ts`.
-  - `features/todos/` contains Todo-specific form schema/UI, API module (`todo-api.ts`), and data hook orchestration (`useTodos`).
-  - `state/` contains app-level Context + reducer state (`AppStateProvider` and hooks).
-  - `lib/index.ts` exposes shared frontend utilities through a barrel export.
-  - Recommended growth pattern:
-    - `components/` for reusable UI pieces
-    - `pages/` for route-level screens
-    - `features/` for domain-driven UI + state + API hooks
-    - `lib/` for utilities and shared client services
-- `vite.config.ts`
-  - Vite config, Tailwind CSS plugin registration, `@` alias resolution, and API proxy for local development.
-- `tsconfig.json`
-  - TypeScript config for client code, including `@/*` path alias mapping to `src/*`.
-- `src/index.css`
-  - Tailwind CSS entrypoint (`@import 'tailwindcss'`) and shared global styles.
-- `package.json`
-  - Frontend runtime and build-time dependencies.
+- `src/App.tsx`
+  - main mini UI flow: login, accessibility preferences, exercises, workouts
+- `src/main.tsx`
+  - React mount entrypoint
+- `src/test/`
+  - MSW handlers and test setup for client behavior
+- `src/lib/`
+  - API error parsing and utility functions
+
+### Frontend ownership guidance
+
+- New workflow/UI behavior: start in `src/App.tsx`.
+- Reusable helpers: add to `src/lib/`.
+- API mock updates for tests: `src/test/handlers.ts`.
 
 ## Backend (`server`)
 
-- `server.ts`
-  - Process bootstrap and HTTP server startup.
-- `app.ts`
-  - Express app composition (middleware, route registration, static hosting, error handling).
-- `routes/`
-  - Express route modules grouped by API surface.
+- `routes/api.ts`
+  - all API route registration and auth middleware placement
 - `controllers/`
-  - Route handlers that format request/response behavior.
+  - request validation + response mapping:
+  - `auth-controller.ts`
+  - `exercise-controller.ts`
+  - `workout-controller.ts`
 - `services/`
-  - Business logic independent of Express request/response types.
-- `db/`
-  - Database access setup, Drizzle schema, and query helpers.
-- `scripts/`
-  - Server-side utility scripts (for example, idempotent seed scripts).
-- `drizzle.config.ts`
-  - Drizzle Kit migration config for schema generation and migration output.
-- `tsconfig.json`
-  - Server TypeScript config, including `@server/*` alias mapping to simplify imports.
-- `lib/`
-  - Shared backend utilities and middleware (errors, auth, request typing, response envelopes).
-- `public/`
-  - Server-hosted static files (uploads or other direct-served assets).
-- Current example path:
-  - `GET /api/health` -> route -> controller -> service -> Drizzle db client
-  - `GET /api/todos` -> route -> controller -> service -> Drizzle db client
+  - business logic + DB access:
+  - `auth-service.ts`
+  - `exercise-service.ts`
+  - `workout-service.ts`
+- `db/schema.ts`
+  - Drizzle table definitions
+- `scripts/seed.ts`
+  - idempotent seed logic for demo account + exercises
+
+### Backend ownership guidance
+
+- New endpoint: register in `routes/api.ts`, implement controller + service pair.
+- Authorization/data ownership logic belongs in services.
+- Request parsing and validation stays in controllers.
 
 ## Data Layer (`database`)
 
-- `schema.sql` - canonical schema definition
-- `data.sql` - optional seed content
-- `import.sh` - deterministic database rebuild/import script
-- `migrations/` - Drizzle-generated migration SQL files
+- `schema.sql`
+  - canonical SQL schema for local import
+- `data.sql`
+  - seed exercise data
+- `migrations/`
+  - generated migration files (must be committed with schema changes)
+- `import.sh`
+  - schema/data reset for local bootstrap
 
-## Ownership Guidance
+## Current Core Domain Objects
 
-- UI changes: start in `client/src`.
-- API changes: add route + service in `server`.
-- DB changes: update `database/schema.sql` and corresponding server queries.
-- Cross-cutting behavior changes: update docs in this folder in the same PR.
+- `users`
+  - guest/user identity, display name, accessibility preferences
+- `exercise_types`
+  - seeded global exercises + user custom exercises
+- `workouts`
+  - user-owned workouts with optional exercise link
+
+## Quick “Where Do I Edit?” Guide
+
+- Login behavior: `server/controllers/auth-controller.ts`, `server/services/auth-service.ts`, `client/src/App.tsx`
+- Workout CRUD: `server/controllers/workout-controller.ts`, `server/services/workout-service.ts`, `client/src/App.tsx`
+- Exercise CRUD: `server/controllers/exercise-controller.ts`, `server/services/exercise-service.ts`, `client/src/App.tsx`
+- Docs updates: files in `docs/` + root `README.md`

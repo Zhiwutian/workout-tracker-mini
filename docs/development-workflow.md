@@ -1,69 +1,65 @@
 # Development Workflow
 
+This guide describes the daily loop for developing `workout-tracker-mini`.
+
 ## Local Development Loop
 
 1. Pull latest changes.
-2. If not using the devcontainer, run `nvm use` (Node 22 from `.nvmrc`).
-3. Run `corepack enable` once per machine/session if needed.
-4. Run `pnpm install` if dependencies changed.
-5. Ensure PostgreSQL is running (`sudo service postgresql start`).
-6. Run `pnpm run dev` for client + server watchers.
-   - If you hit stale port/process issues, run `pnpm run dev:fresh` instead.
-7. Make incremental changes.
-8. Before commit, run:
+2. Ensure runtime tools are ready:
+   - `nvm use` (if not in devcontainer)
+   - `corepack enable`
+3. Install dependencies: `pnpm install`
+4. Ensure PostgreSQL is running.
+5. Start the app:
+   - `pnpm run dev`
+   - or `pnpm run dev:fresh` for stale port cleanup
+6. Make small iterative changes.
+7. Before PR/merge, run:
    - `pnpm run lint`
    - `pnpm run tsc`
    - `pnpm run test`
    - `pnpm run build`
-9. Optionally run `pnpm run test:coverage` to inspect coverage trends.
-10. For quick feedback during active work, run `pnpm run test:changed`.
 
 ## Database Workflow
 
-- Modify `database/schema.sql` for schema changes.
-- Define/update typed Drizzle schema in `server/db/schema.ts`.
-- Generate migrations with `pnpm run db:generate`.
-- Commit generated migration files under `database/migrations/` with the schema change.
-- Include a short rationale in your PR for why the schema change is needed.
-- If a new/changed query pattern is introduced, evaluate indexes and note index decisions in the PR.
-- Apply migrations with `pnpm run db:migrate`.
-- Seed starter data with `pnpm run db:seed` (idempotent: skips when table has rows).
-- Optionally add/update sample data in `database/data.sql`.
-- Rebuild local DB state with:
+When schema changes are needed:
+
+1. Update `database/schema.sql`.
+2. Update `server/db/schema.ts`.
+3. Generate migration: `pnpm run db:generate`.
+4. Commit new migration files from `database/migrations/`.
+5. Apply migration locally: `pnpm run db:migrate`.
+6. Re-seed (if needed): `pnpm run db:seed`.
+
+For full local reset/bootstrap:
 
 ```sh
 pnpm run db:import
+pnpm run db:seed
 ```
 
 ## CI Workflow
 
-PRs trigger `/.github/workflows/ci.yml`:
+CI should validate the same commands used locally:
 
-1. Install dependencies (`pnpm install --frozen-lockfile`)
-2. Policy checks:
-   - docs updates for app/config changes
-   - DB migration updates for schema file changes
-3. Lint (`pnpm run lint`)
-4. Typecheck (`pnpm run tsc`)
-5. Test (`pnpm run test`)
-6. Build (`pnpm run build`)
-
-This catches most integration issues before merge.
+1. `pnpm install --frozen-lockfile`
+2. `pnpm run lint`
+3. `pnpm run tsc`
+4. `pnpm run test`
+5. `pnpm run build`
 
 ## Deployment Workflow
 
-- Deployment is branch-driven through pushes to `pub`.
-- Root deploy script:
+`workout-tracker-mini` uses split hosting (same model as main app):
 
-```sh
-pnpm run deploy
-```
+- Vercel: client build from `client/`
+- Render: API service for `server/`
+- Neon: managed Postgres
 
-This pushes `main` to `pub`, triggering `/.github/workflows/main.yml`.
+Use [`deployment.md`](deployment.md) for exact setup and env values.
 
-## Recommended Branching
+## Branching Guidance
 
 - Create short-lived feature branches from `main`.
-- Keep PRs focused on one area (UI/API/data/docs).
-- Require CI to pass before merge.
-- Update docs in `/docs` when behavior, scripts, or architecture change.
+- Keep PRs scoped (UI, API, DB, docs).
+- Update docs in the same PR when behavior changes.

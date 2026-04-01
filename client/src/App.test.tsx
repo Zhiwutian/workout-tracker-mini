@@ -1,61 +1,41 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/components/app/ToastProvider';
 import { describe, expect, it } from 'vitest';
 import App from './App';
-import { AppStateProvider } from '@/state';
-import { MemoryRouter } from 'react-router-dom';
-
-function renderApp(initialEntries: string[] = ['/']) {
-  return render(
-    <MemoryRouter initialEntries={initialEntries}>
-      <ToastProvider>
-        <AppStateProvider>
-          <App />
-        </AppStateProvider>
-      </ToastProvider>
-    </MemoryRouter>,
-  );
-}
 
 describe('App', () => {
-  it('renders server message and initial todos', async () => {
-    renderApp();
-
-    expect(
-      await screen.findByRole('heading', { name: 'Todo Starter' }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText('Server says: Hello, World!'),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText('Wire up first feature'),
-    ).toBeInTheDocument();
-  });
-
-  it('creates, toggles, and deletes a todo', async () => {
+  it('supports guest login and workout CRUD', async () => {
     const user = userEvent.setup();
-    renderApp();
+    render(<App />);
 
-    const taskInput = await screen.findByLabelText('New todo task');
-    await user.type(taskInput, 'Build todo feature');
-    await user.click(screen.getByRole('button', { name: 'Add Todo' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Continue as guest' }),
+    );
+    expect(await screen.findByText(/Guest Test/)).toBeInTheDocument();
 
-    expect(await screen.findByText('Build todo feature')).toBeInTheDocument();
+    await user.type(
+      screen.getByPlaceholderText('New custom exercise'),
+      'Row Variation',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    const exerciseMatches = await screen.findAllByText('Row Variation');
+    expect(exerciseMatches.length).toBeGreaterThan(0);
 
-    const todoCheckbox = screen.getAllByRole('checkbox')[0];
-    await user.click(todoCheckbox);
-    expect(todoCheckbox).toBeChecked();
+    await user.type(screen.getByPlaceholderText('Workout title'), 'Upper Day');
+    await user.type(
+      screen.getByPlaceholderText('Notes (optional)'),
+      'Push and pull',
+    );
+    await user.click(screen.getByRole('button', { name: 'Create workout' }));
 
-    await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
-    expect(screen.queryByText('Build todo feature')).not.toBeInTheDocument();
-  });
+    expect(await screen.findByText('Upper Day')).toBeInTheDocument();
 
-  it('renders about page route', async () => {
-    renderApp(['/about']);
-
-    expect(
-      await screen.findByRole('heading', { name: 'About This Starter' }),
-    ).toBeInTheDocument();
+    const workoutTitle = await screen.findByText('Upper Day');
+    const workoutCard = workoutTitle.closest('li');
+    expect(workoutCard).not.toBeNull();
+    await user.click(
+      within(workoutCard!).getByRole('button', { name: 'Delete' }),
+    );
+    expect(screen.queryByText('Upper Day')).not.toBeInTheDocument();
   });
 });

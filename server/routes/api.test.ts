@@ -21,14 +21,6 @@ describe('api routes', () => {
     process.env.TOKEN_SECRET = originalTokenSecret;
   });
 
-  it('returns hello message from /api/hello', async () => {
-    const res = await request(app).get('/api/hello').expect(200);
-    expect(res.body.data).toEqual({ message: 'Hello, World!' });
-    expect(res.body.meta).toEqual(
-      expect.objectContaining({ requestId: expect.any(String) }),
-    );
-  });
-
   it('returns not_configured from /api/health when DATABASE_URL is missing', async () => {
     delete process.env.DATABASE_URL;
 
@@ -45,14 +37,12 @@ describe('api routes', () => {
     expect(res.body.data.database).toBe('not_configured');
   });
 
-  it('returns 503 from /api/todos when DATABASE_URL is missing', async () => {
-    delete process.env.DATABASE_URL;
-
-    const res = await request(app).get('/api/todos').expect(503);
+  it('returns 401 from protected route without token', async () => {
+    const res = await request(app).get('/api/workouts').expect(401);
     expect(res.body.error).toEqual(
       expect.objectContaining({
         code: 'client_error',
-        message: expect.stringContaining('database is not configured'),
+        message: 'authentication required',
       }),
     );
   });
